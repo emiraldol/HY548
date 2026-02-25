@@ -123,7 +123,13 @@ docker cp ./index.html hopeful_villani:/usr/share/nginx/html/index.html
 ```
 - **c**. No the changes are gone and we start from scratch.This happens because of how the docker image structure is built. It uses layers (or block chain as you called them in the class) where the image layers are read-only and only the top container layer has write permissions. When we delete the container we are actually deleting that specific writable layer only while the original image remains unchanged.
 
-- **d**.
+- **d**. I created a local folder named *test_site* with an *index.html* file inside.I used the -v flag to mount this folder to the container. This overrides the default Nginx page and serves my local file instead.The full command now:
+```
+docker run -d -p 8000:80 -v C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_1\test_site\index.html:/usr/share/nginx/html/index.html nginx:1.29.5
+```
+**Side Note**: You can use the `PWD` instead of full path but because of compatibilities issues i chose just to give the full path.
 
+## 3. 
+- **a**
 
 
