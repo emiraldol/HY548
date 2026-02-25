@@ -1,7 +1,9 @@
-# Assigment 1  by Emiraldo Lamkja
+# Assigment 1 | Emiraldo Lamkja
 
 ## 1.
-- a. To donwload existing images from docker hub we need to pull them.We do it like this: 
+- **a**
+
+. To download existing images from Docker Hub we use the `pull` command. The syntax is
 ```
 docker pull IMAGE[:TAG]
 ```
@@ -10,8 +12,7 @@ In our case:
 docker pull nginx:1.29.5
 docker pull nginx:1.29.5-alpine
 ```
-- b.To do that we need to check all our existing images we have.We 
-do that with the command :
+- **b**. Τo verify the images we have downloaded and check their details we use:
 ```
 docker images
 ```
@@ -21,10 +22,108 @@ REPOSITORY   TAG             IMAGE ID       CREATED        SIZE
 nginx        1.29.5          0236ee02dcbc   25 hours ago   237MB
 nginx        1.29.5-alpine   1d13701a5f9f   2 weeks ago    92.5MB
 ```
-- c. Firstly to start a container we need the run command.Afterwards we need the -d to start in background, and  we need the -p HOSTPORT:CONTAINERPORT to run the ports.Lastly we need our image we want to run. In our case:
+- **c**. To start a container with specific settings we use the run command. We use the -d flag to run it in the background and the -p flag to map the HOSTPORT to the COINTAINERPORT.Our command :
 ```
 docker run -d -p 8000:80 nginx:1.29.5 
 ```
+Afterwards if we check at `http://localhost:8000` we get :
+```
+Welcome to nginx!
+If you see this page, the nginx web server is successfully installed and working. Further configuration is required.
+
+For online documentation and support please refer to nginx.org.
+Commercial support is available at nginx.com.
+
+Thank you for using nginx.
+```
+- **d**. To see all active containers and their status run:
+```
+docker ps
+```
+In our case :
+```
+CONTAINER ID   IMAGE          COMMAND                  CREATED         STATUS         PORTS                                     NAMES
+faaa274e4bf9   nginx:1.29.5   "/docker-entrypoint.…"   5 minutes ago   Up 6 minutes   0.0.0.0:8000->80/tcp, [::]:8000->80/tcp   kind_banach
+```
+- **e**. To see the logs of a container run :
+```
+docker logs CONTAINER ID OR NAME
+```
+at our case:
+```
+docker logs kind_banach
+```
+- **f**. To stop a container we run :
+```
+docker stop CONTAINER ID OR NAME
+```
+In our case :
+```
+docker stop kind_banach
+```
+- **g**. To start a container to run again we run :
+```
+docker start CONTAINER ID OR NAME
+```
+In our case :
+```
+docker start kind_banach
+```
+- **h**. To remove a container we need to stop it first and then run the command:
+```
+docker rm CONTAINER NAME OR ID
+```
+In our case :
+```
+docker stop kind_banach
+docker rm kind_banach
+```
+**Side Note**: You can forcefully delete a running container with :
+```
+docker rm -f CONTAINER ID OR NAME
+```
+## 2.
+- **a**. To run a shell in a running container we need the command `exec -it ` which means execute terminal interactive.We add bash or sh at the end so the full command is :
+```
+docker exec -it CONTAINER ID OR NAME bash
+```
+In our case :
+```
+docker exec -it hopeful_villani bash
+```
+Afterwarding after some googling, the html page is in `/usr/share/nginx/html/index.html` directory.So we run `cd` inside the container.
+```
+cd /usr/share/nginx/html
+```
+**However** our container doesn't have any editor installed to edit the html,So i donwloaded the `vim` editor with the commands:
+```
+apt-get update
+apt-get install vim -y
+```
+Afterwards
+```
+vim index.html
+```
+Edit the file and save.After going back to `http://localhost:8000` we see the changes.
+- **b**. To get something from a container to our local computer, we don't actually download it we `copy` it.So we need the `cp` command.It works like this:
+```
+docker cp DOCKER ID OR NAME:NAMEFILE OURFILEDESTINATION
+```
+So to download the index.html we do this:
+```
+docker cp hopeful_villani:/usr/share/nginx/html/index.html ./index.html
+```
+So i did some changes in the index.html so it is time to "upload" it.We do the same thing but now in different order.
+```
+docker cp OURFILEDESTINATION DOCKER ID OR NAME:NAMEFILE
+```
+In our case:
+```
+docker cp ./index.html hopeful_villani:/usr/share/nginx/html/index.html
+```
+- **c**. No the changes are gone and we start from scratch.This happens because of how the docker image structure is built. It uses layers (or block chain as you called them in the class) where the image layers are read-only and only the top container layer has write permissions. When we delete the container we are actually deleting that specific writable layer only while the original image remains unchanged.
+
+- **d**.
 
 
 
