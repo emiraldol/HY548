@@ -1,4 +1,4 @@
-# Assignment 1 | Emiraldo Lamkja
+# Assignment 1 | Emiraldo Lamkja csd5059
 
 ## 1.
 
@@ -383,4 +383,52 @@ Lastly, we push it to `Docker Hub` using:
 ```
 docker push emiraldol/django
 ```
+
+## 4.
+
+I will explain the code from `HY548/.github/workflows/main.yml` step by step.
+```
+name: Build and push the image
+on: 
+  workflow_dispatch 
+```
+`name` specifies the name of the workflow. `on` defines the event trigger for GitHub Actions. In our case we wanted manual interferance  so i had to go with `workflow_dispatch` which you need to trigger yourself
+
+
+Moving on we have:
+```
+jobs:
+  build_container:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+```
+`jobs` define what the workflow will do. Our first and only job is named `build_container`. We need to specify where it should run with `runs-on` and in this case i randomly chose a version of `ubuntu`.
+
+Next, we have `steps` which lists the steps for a job. Each step starts with `- name`. In our case the first step is a `GitHub action` named `Checkout`. We named it "Checkout code" and it uses `actions/checkout@v4`. `uses` means we are using an existing action. The checkout action basically copies our repository to the `VM` where the workflow runs.
+
+Additionally we have another `step` named "Login to Docker Hub" which this time `uses` a Docker action named `docker/login-action@v3`. As the name suggests it logs you into `Docker Hub`. We use `with` to pass our credentials which in my case are stored in `GitHub Actions secrets`.
+
+Lastly we have our last `step`:
+```
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Assigment_1/django
+          file: ./Assigment_1/django/Dockerfile
+          push: true
+          tags: emiraldol/django
+```
+This `step` uses an existing Docker action named `build-push-action@v6`. `context` sets `./Assigment_1/django` as the root directory in the `VM` and `file` specifies the location of the `Dockerfile` that Docker should use. `push` is an argument for the custom action which when set to true pushes the image to `Docker Hub`. Finally `tags` set the Docker image tag.
+
+
+Thank you for reading,
+
+**Emiraldo Lamkja**
 
