@@ -16,8 +16,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: ./Assigment_1
-          file: ./Assigment_1/Dockerfile
+          context: ./Assigment_1/django
+          file: ./Assigment_1/django/Dockerfile
           push: true
           tags: emiraldol/django
     
