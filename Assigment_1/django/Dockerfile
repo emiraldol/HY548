@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 
 #With this we tell the docker that whatever happens this folder is persistent data.
-#If the user forget -v the docker run will create an anonymous volume this way we dont lose the actual data
+#If the user forget -v the docker run will create an anonymous volume.
 VOLUME ["/app/db"]
 
 
