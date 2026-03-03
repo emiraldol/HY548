@@ -15,10 +15,7 @@ RUN apt-get update && \
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-#Run this because in settings.py the app is looking for folder db
-#so we create a new folder named db and let the sqlite have access to it with chmod 
-#-R for recursive and 777 read write and execute to all.
-RUN mkdir /app/db && chmod -R 777 /app/db
+
 
 #With this we tell the docker that whatever happens this folder is persistent data.
 #If the user forget -v the docker run will create an anonymous volume this way we dont lose the actual data

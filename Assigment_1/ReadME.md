@@ -208,7 +208,7 @@ I created a local folder named *test_site* with an *index.html* file inside. I u
 docker run -d -p 8000:80 -v C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_1\test_site\index.html:/usr/share/nginx/html/index.html nginx:1.29.5
 ```
 
-**Side Note**: You can use `PWD` instead of the full path, but because of compatibility issues I chose to give the full path.
+**Side Note**: You can use `PWD` instead of the full path, but because of `windows cmd` issues i gave full path.
 
 ---
 
@@ -234,17 +234,7 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 ```
-Even though some people say that Docker images run `apt-get clean` automatically, I added it anyway to be sure.We still however need to manually remove `/var/lib/apt/lists/*` because these files are not removed by `clean` and they add several MB to the image size.
-
-
-Moving on, after building the image and running the container for the first time, we can see that the app, and especially `sqlite`, needs a directory named `db` to run. Our container does not have this directory.
-
-To include it, we can use `RUN` again and create it before the container starts. To do that, we add this in the `Dockerfile`:
-
-```
-RUN mkdir /app/db && chmod 777 /app/db
-```
-This way we create the directory and give permission to it.
+Even though some people say that Docker images run `apt-get clean` automatically, I added it anyway to be sure.We still however need to manually remove `/var/lib/apt/lists/*` because these files are not removed by `apt-get clean` and they add several MB to the image size.
 
 
 Lastly, in our `Dockerfile` we need to inform Docker that `/app/db` is a volume. To do that we add:
@@ -293,6 +283,16 @@ docker run -d -p 8000:8000 -v django_volume:/app/db django
 ```
 I chose a named volume  `"django_volume"` because it is a good way to store data that Docker manages.
 But during development, a `bind mount` something like `-v $(pwd)/db:/app/db` is better if we want to open and edit the `sqlite` file from our computer.
+
+With `binded mount` the `run` command is (command prompt windows):
+
+```
+docker run -d -p 8000:8000 -v %cd%/db:/app/db django
+```
+Anywhere else :
+```
+docker run -d -p 8000:8000 -v $(pwd)/db:/app/db django
+```
 
 Now if we do docker ps we get our running container in the background:
 ```
