@@ -1,21 +1,22 @@
 # Assignment 2 | Emiraldo Lamkja csd5059
 
-
 ## 1.
 
 - **a**
 
-
 After installing `minikube` from  
 *https://minikube.sigs.k8s.io/docs/start/?arch=%2Fwindows%2Fx86-64%2Fstable%2F.exe+download*  
 we run:
+
 ```
 minikube start
 ```
+
 to start `minikube`.
 
 To create the `pod` we must first create a `yaml` file.  
 My `yaml` file:
+
 ```
 apiVersion: v1
 kind: Pod
@@ -30,55 +31,63 @@ spec:
       name: http
       protocol: TCP
 ```
+
 This file is included in `Assignment_2/Nginx.yaml`.  
 After being to the same `directory` we run:
+
 ```
 kubectl apply -f Nginx.yaml
 ```
 
 If the command is successful it returns:
+
 ```
 pod/nginx-pod created
 ```
 
 We can verify that everything is running using the command:
+
 ```
 kubectl get pods
 ```
+
 which returns something like:
+
 ```
 NAME        READY   STATUS    RESTARTS   AGE
 nginx-pod   1/1     Running   0          12m
 ```
 
-
 - **b**
 
-
-
 To forward a `port` to a `container` inside a `pod` we run:
+
 ```
 kubectl port-forward *PODNAME* 8080:80
 ```
+
 In our case:
+
 ```
 kubectl port-forward nginx-pod 8080:80
 ```
 
-
 - **c**
 
-
 To view the logs of the `container` inside the `pod` we run:
+
 ```
 kubectl logs *PODNAME*
 ```
 
 In our case:
+
 ```
 kubectl logs nginx-pod
 ```
+
 which gives the following output:
+
 ```
 C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2>kubectl logs nginx-pod
 /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
@@ -122,23 +131,26 @@ C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2>kubectl logs nginx-pod
 
 - **d**
 
-
 To open a shell inside a `container` within a `pod` we run:
+
 ```
 kubectl exec -it *PODNAME* -- /bin/sh
 ```
+
 In our case:
+
 ```
 kubectl exec -it nginx-pod -- /bin/sh
 ```
+
 This opens a shell inside the container.
 
 The `HTML` page is located in the `/usr/share/nginx/html/index.html` directory.  
 Therefore we navigate to it using:
+
 ```
 cd /usr/share/nginx/html
 ```
-
 
 To edit the `HTML` page we can use `vi` which is already installed in the container:
 
@@ -147,6 +159,7 @@ vi index.html
 ```
 
 After editing the first sentence and refreshing the browser we get:
+
 ```
 Welcome to MY nginx!
 If you see this page, the nginx web server is successfully installed and working. Further configuration is required.
@@ -157,36 +170,38 @@ Commercial support is available at nginx.com.
 Thank you for using nginx.
 ```
 
-
-
-
 - **e**
 
 To "download" the `index.html` file we use the `cp` command which copies files from the `container` running inside the `pod` to our local machine.
 
 We run:
+
 ```
 kubectl cp *PODNAME*:<PATH> <PATH>
 ```
 
 In our case:
+
 ```
 kubectl cp nginx-pod:/usr/share/nginx/html/index.html ./index.html
 ```
 
-
 After making some changes to the `index.html` file locally we need to "upload" it back to the `container` inside the `pod`.
 
 We run:
+
 ```
 kubectl cp <PATH> demo:<PATH>
 ```
+
 in our case:
+
 ```
 kubectl cp ./index.html nginx-pod:/usr/share/nginx/html/index.html
 ```
 
 Now refreshing the browser we get:
+
 ```
 Welcome to CSDDDDDDDDDDDDDDDD!
 OMG I LOVEE BANANASSSSSSSSSSSS.
@@ -197,27 +212,109 @@ Commercial support is available at nginx.com.
 Thank you for using nginx.
 ```
 
-
 - **f**
 
-
 To stop and delete the `pod` running the `container` we run:
+
 ```
 kubectl delete -f Nginx.yaml
 ```
 
 Now if we run:
+
 ```
 kubectl get pods
 ```
+
 we get :
 
 ```
-C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2>kubectl get pods   
+C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2>kubectl get pods
 No resources found in default namespace.
 ```
 
-
 ## 2.
 
+- **a**
 
+
+We created both the `ConfigMap` and the `Job` inside a single file named `wget_csd.yaml`.
+We start by creating the `ConfigMap`.This is where we store the script that will run inside our container.
+
+Our `ConfigMap` is the following:
+
+```
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wget-csd-config
+data:
+  wget-csd.sh: |
+    #!/bin/bash
+    apt-get update
+    apt-get install -y wget
+    wget -E -k -p https://www.csd.uoc.gr/
+```
+
+As we can see this is a simple `ConfigMap` that contains one data entry: `wget-csd.sh`.  
+This file is a script that will run inside the `ubuntu:24.04` container.
+
+
+The script includes the commands:
+
+```
+ apt-get update
+    apt-get install -y wget
+```
+
+because this version of `Ubuntu` does not have `wget` pre-installed so we need to install it manually before using it.
+
+
+Next we create the `Job`. Our `Job` is the following:
+```
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wget-csd-job
+spec:
+  template:
+    spec:
+      containers:
+      - name: ubuntu
+        image: ubuntu:24.04
+        command: ["/bin/bash", "/scripts/wget-csd.sh"]
+        volumeMounts:
+        - name: config-volume
+          mountPath: /scripts
+      volumes:
+      - name: config-volume
+        configMap:
+          name: wget-csd-config
+      restartPolicy: Never
+```
+As we can see this follows the standard structure for creating a `Job`.  
+However we added the `command` field to execute the script that we defined in our `ConfigMap`.
+
+The script is mounted inside the container at the `/scripts` directory using `volumeMounts` which allows the container to access and run the `wget-csd.sh` file.
+
+To verify that the `Job` has been created we run:
+```
+kubectl get jobs
+```
+
+which returns something like:
+```
+NAME           STATUS     COMPLETIONS   DURATION   AGE
+wget-csd-job   Complete   1/1           24s        6h30m
+```
+
+As discussed in class a `Job` eventually creates `Pods`. Therefore if we run:
+```
+kubectl get pods
+```
+
+We can see that the `Job` created a pod:
+```
+NAME                 READY   STATUS      RESTARTS   AGE
+wget-csd-job-kxdjz   0/1     Completed   0          6h31m
+```

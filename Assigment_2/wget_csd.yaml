@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wget-csd-config
+data:
+  wget-csd.sh: |
+    #!/bin/bash
+    apt-get update
+    apt-get install -y wget
+    wget -E -k -p https://www.csd.uoc.gr/
+  
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wget-csd-job
+spec:
+  template:
+    spec:
+      containers:
+      - name: ubuntu
+        image: ubuntu:24.04
+        command: ["/bin/bash", "/scripts/wget-csd.sh"]
+        volumeMounts:
+        - name: config-volume
+          mountPath: /scripts
+      volumes:
+      - name: config-volume
+        configMap:
+          name: wget-csd-config
+      restartPolicy: Never
