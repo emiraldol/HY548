@@ -237,7 +237,6 @@ No resources found in default namespace.
 
 - **a**
 
-
 We created both the `ConfigMap` and the `Job` inside a single file named `wget_csd.yaml`.
 We start by creating the `ConfigMap`.This is where we store the script that will run inside our container.
 
@@ -259,7 +258,6 @@ data:
 As we can see this is a simple `ConfigMap` that contains one data entry: `wget-csd.sh`.  
 This file is a script that will run inside the `ubuntu:24.04` container.
 
-
 The script includes the commands:
 
 ```
@@ -269,8 +267,8 @@ The script includes the commands:
 
 because this version of `Ubuntu` does not have `wget` pre-installed so we need to install it manually before using it.
 
-
 Next we create the `Job`. Our `Job` is the following:
+
 ```
 apiVersion: batch/v1
 kind: Job
@@ -292,29 +290,245 @@ spec:
           name: wget-csd-config
       restartPolicy: Never
 ```
+
 As we can see this follows the standard structure for creating a `Job`.  
 However we added the `command` field to execute the script that we defined in our `ConfigMap`.
 
 The script is mounted inside the container at the `/scripts` directory using `volumeMounts` which allows the container to access and run the `wget-csd.sh` file.
 
 To verify that the `Job` has been created we run:
+
 ```
 kubectl get jobs
 ```
 
 which returns something like:
+
 ```
 NAME           STATUS     COMPLETIONS   DURATION   AGE
 wget-csd-job   Complete   1/1           24s        6h30m
 ```
 
 As discussed in class a `Job` eventually creates `Pods`. Therefore if we run:
+
 ```
 kubectl get pods
 ```
 
 We can see that the `Job` created a pod:
+
 ```
 NAME                 READY   STATUS      RESTARTS   AGE
 wget-csd-job-kxdjz   0/1     Completed   0          6h31m
 ```
+
+- **b**
+
+The whole `YAML` file is named `wget_csdb.yaml` for this question.
+
+We start by creating the `volume`.The `YAML` file for the `volume` is the following:
+
+```
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wget-csd-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+```
+
+This is a `PersistentVolumeClaim` similar to the one presented in the slides.
+
+Next we define our `ConfigMap` which is similar to the one used in question `2.a` but with some additional lines:
+
+```
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wget-csd-config
+data:
+  wget-csd.sh: |
+    #!/bin/bash
+    apt-get update
+    apt-get install -y wget
+    wget -E -k -p -P /data/ https://www.csd.uoc.gr/
+    mv /data/www.csd.uoc.gr/* /data/
+---
+```
+
+We use the `-nH (no-host-directories)` flag to ensure that wget saves the downloaded files directly into the current directory `(/data)` without creating a sub-folder named after the domain.Additionally we include the rm `-rf /data/*` command to clear the shared volume before each download.
+
+Moving on we have our `CronJob`:
+
+```
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: wget-csd-cronjob
+spec:
+  schedule: "15 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: ubuntu
+            image: ubuntu:24.04
+            command: ["/bin/bash", "/scripts/wget-csd.sh"]
+            volumeMounts:
+            - name: config-volume
+              mountPath: /scripts
+            - name: persistent-volume
+              mountPath: /data
+          volumes:
+          - name: config-volume
+            configMap:
+              name: wget-csd-config
+          - name: persistent-volume
+            persistentVolumeClaim:
+              claimName: wget-csd-pvc
+          restartPolicy: Never
+```
+
+This configuration is similar to the `Job` created in question `2.a`.  
+The difference is that here we use a `CronJob` which runs according to a schedule and we also include the `PersistentVolumeClaim` so the downloaded files are stored in a persistent shared volume.
+
+Lastly we have our `Nginx Pod` :
+
+```
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-pod
+spec:
+  containers:
+  - name: nginx
+    image: nginx:1.29.5-alpine
+    ports:
+    - containerPort: 80
+      name: http
+      protocol: TCP
+    volumeMounts:
+    - name: persistent-volume
+      mountPath: /usr/share/nginx/html
+  volumes:
+  - name: persistent-volume
+    persistentVolumeClaim:
+      claimName: wget-csd-pvc
+```
+
+This is the same `Nginx Pod` we used previously with the addition of the `PersistentVolumeClaim`.  
+The `volume` is mounted to `/usr/share/nginx/html` which allows `Nginx` to serve the files downloaded by the `CronJob`.
+
+**Side Note**: If we apply this configuration we would normally need to wait until 2:15 at night for the `CronJob` to start a `Pod` that downloads the CSD webpage.
+
+However we can create a `Job` that performs the same task as the `CronJob` without waiting by running the following command:
+
+```
+kubectl create job --from=cronjob/wget-csd-cronjob csd-test-job
+```
+
+This allows us to test whether the CSD page is downloaded immediately without waiting for the scheduled execution time.
+
+We can test it using the following command:
+```
+kubectl port-forward nginx-pod  8080:80 
+```
+
+Then by visiting `http://localhost:8080/` in the browser we can see the CSD page.
+
+
+- **c**
+
+
+The whole `YAML` file for this question is named `wget_csdc.yaml`.
+
+Replacing the previous `Pod` with a `Deployment` results in the following configuration:
+
+```
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      initContainers:
+      - name: init-wget
+        image: ubuntu:24.04
+        command: ["/bin/bash", "/scripts/wget-csd.sh"]
+        volumeMounts:
+        - name: config-volume
+          mountPath: /scripts
+        - name: persistent-volume
+          mountPath: /data
+      containers:
+      - name: nginx
+        image: nginx:1.29.5-alpine
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: persistent-volume
+          mountPath: /usr/share/nginx/html
+      volumes:
+      - name: persistent-volume
+        persistentVolumeClaim:
+          claimName: wget-csd-pvc
+      - name: config-volume
+        configMap:
+          name: wget-csd-config
+
+```
+
+Initially we can see a standard `Deployment` configuration along with the `PersistentVolumeClaim` and the `ConfigMap` that we defined earlier.
+
+The most important part is the `initContainers` section.  
+`initContainers` run before the main application `containers` start. In this case the `init-wget` container executes the script that downloads the CSD page and stores it in the shared `persistent volume`. After the download is completed the main `nginx container` starts and serves the downloaded files.
+
+
+To check if the `init container` ran successfully we run:
+```
+kubectl logs *PODNAME* -c init-wget
+```
+In our case:
+```
+kubectl logs nginx-deployment-79c8d548c9-msrxt init-wget
+```
+
+Our output is:
+```
+Get:1 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:2 http://archive.ubuntu.com/ubuntu noble InRelease [256 kB]
+Get:3 http://security.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [34.8 kB]
+Get:4 http://security.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [3406 kB]
+Get:5 http://archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+Get:6 http://archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
+Get:7 http://security.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1261 kB]
+Get:8 http://archive.ubuntu.com/ubuntu noble/restricted amd64 Packages [117 kB]
+...
+```
+
+This confirms that the `init container` executed successfully and downloaded the CSD webpage.
+
+Next we can `port-forward` the running `Pod` using:
+
+```
+kubectl port-forward nginx-deployment-79c8d548c9-msrxt 8080:80
+```
+
+
+By visiting `http://localhost:8080/` in the browser we can see the CSD page.
+
+

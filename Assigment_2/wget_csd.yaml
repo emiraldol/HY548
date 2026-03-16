@@ -8,7 +8,7 @@ data:
     apt-get update
     apt-get install -y wget
     wget -E -k -p https://www.csd.uoc.gr/
-  
+
 ---
 apiVersion: batch/v1
 kind: Job
