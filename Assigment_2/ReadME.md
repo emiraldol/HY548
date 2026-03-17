@@ -436,15 +436,14 @@ kubectl create job --from=cronjob/wget-csd-cronjob csd-test-job
 This allows us to test whether the CSD page is downloaded immediately without waiting for the scheduled execution time.
 
 We can test it using the following command:
+
 ```
-kubectl port-forward nginx-pod  8080:80 
+kubectl port-forward nginx-pod  8080:80
 ```
 
 Then by visiting `http://localhost:8080/` in the browser we can see the CSD page.
 
-
 - **c**
-
 
 The whole `YAML` file for this question is named `wget_csdc.yaml`.
 
@@ -497,17 +496,20 @@ Initially we can see a standard `Deployment` configuration along with the `Persi
 The most important part is the `initContainers` section.  
 `initContainers` run before the main application `containers` start. In this case the `init-wget` container executes the script that downloads the CSD page and stores it in the shared `persistent volume`. After the download is completed the main `nginx container` starts and serves the downloaded files.
 
-
 To check if the `init container` ran successfully we run:
+
 ```
 kubectl logs *PODNAME* -c init-wget
 ```
+
 In our case:
+
 ```
 kubectl logs nginx-deployment-79c8d548c9-msrxt init-wget
 ```
 
 Our output is:
+
 ```
 Get:1 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]
 Get:2 http://archive.ubuntu.com/ubuntu noble InRelease [256 kB]
@@ -528,7 +530,150 @@ Next we can `port-forward` the running `Pod` using:
 kubectl port-forward nginx-deployment-79c8d548c9-msrxt 8080:80
 ```
 
-
 By visiting `http://localhost:8080/` in the browser we can see the CSD page.
 
+## 3.
 
+- **a**
+
+We start with our `Dockerfile` :
+
+```
+FROM nginx:1.29.5-alpine
+
+
+ENV URL=https://www.csd.uoc.gr/
+
+
+COPY start.sh /start.sh
+
+RUN apk add --no-cache wget bash
+
+CMD ["/start.sh"]
+
+```
+
+As we can see we use the `nginx` Alpine version as the base image.  
+We define a default `ENV` variable that points to the CSD webpage in case the user does not give one or forget one.
+
+We install `wget` and `bash` and then `COPY` our `start.sh` script which is the following:
+
+```
+#!/bin/bash
+
+rm -rf /usr/share/nginx/html/*
+cd /usr/share/nginx/html
+
+wget -E -k -p -nH "$URL"
+
+nginx -g 'daemon off;'
+```
+
+This script first removes any previously downloaded HTML files and then downloads the webpage again using `wget`.Then start the `nginx`.
+
+Next we build the image using the `build` command. In our case we assign it the tag `nginx-custom`. The command is:
+
+```
+docker build -t nginx-custom .
+```
+
+Afterwards in order to push the image to `Docker Hub` we need to assign a tag that includes our `Docker Hub` username. In our case:
+
+```
+docker tag nginx-custom  emiraldol/nginx-custom
+```
+
+Finally, if we are logged in to both `Docker Hub` and `Docker` we can push the image using:
+
+```
+docker push emiraldol/nginx-custom
+```
+
+- **b**
+
+Our `YAML` file is named `wget_customb.yaml`.
+
+First we create a `ConfigMap` in case the user wants to change the target URL. The `ConfigMap` is:
+
+
+```
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: website-config
+data:
+  TARGET_URL: "https://www.csd.uoc.gr/"
+```
+
+
+
+Next we have our `Service` which is of type `LoadBalancer`. The service configuration is:
+
+
+```
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  selector:
+    app: nginx
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+  type: LoadBalancer
+```
+
+Finally we have our `Deployment` which uses 2 `replicas`.  
+It uses the label `nginx` so that it can be connected to the `Service` and it also utilizes the `ConfigMap` to set the `ENV` value dynamically.
+
+We apply the configuration using the command:
+```
+kubectl apply -f wget_customb.yaml
+```
+
+Next we check the services with:
+```
+kubectl get svc
+```
+
+We get:
+```
+C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2\3>kubectl get svc
+NAME            TYPE           CLUSTER-IP     EXTERNAL-IP   PORT(S)        AGE
+kubernetes      ClusterIP      10.96.0.1      <none>        443/TCP        7d19h
+nginx-service   LoadBalancer   10.96.140.21   <pending>     80:31100/TCP   13m
+```
+As we can see the service is waiting for an `external IP`.  
+To assign a `temporary (local) IP` for testing we run:
+```
+minikube tunnel
+```
+
+Then in a new terminal (without closing the tunnel) we run again:
+```
+kubectl get svc
+```
+
+Now we get:
+```
+C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2\3>kubectl get svc
+NAME            TYPE           CLUSTER-IP     EXTERNAL-IP   PORT(S)        AGE
+kubernetes      ClusterIP      10.96.0.1      <none>        443/TCP        7d19h
+nginx-service   LoadBalancer   10.96.140.21   127.0.0.1     80:31100/TCP   15m
+```
+
+We can see that the service now has an external IP.
+
+To verify that the two `Pods` were created we run:
+```
+C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_2\3>kubectl get pods
+NAME                                READY   STATUS    RESTARTS   AGE
+nginx-deployment-58cfbbbf55-xs2d8   1/1     Running   0          16m
+nginx-deployment-58cfbbbf55-zll47   1/1     Running   0          16m
+```
+
+This confirms that the two `Pods` were created as they share the same prefix name generated by the `Deployment`.
+
+We can check `http://localhost/` which will give the CSD page.
