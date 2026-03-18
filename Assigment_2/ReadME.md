@@ -32,7 +32,7 @@ spec:
       protocol: TCP
 ```
 
-This file is included in `Assignment_2/Nginx.yaml`.  
+This file is included in `Assignment_2/1/Nginx.yaml`.  
 After being to the same `directory` we run:
 
 ```
@@ -237,7 +237,7 @@ No resources found in default namespace.
 
 - **a**
 
-We created both the `ConfigMap` and the `Job` inside a single file named `wget_csd.yaml`.
+We created both the `ConfigMap` and the `Job` inside a single file named `2/wget_csd.yaml`.
 We start by creating the `ConfigMap`.This is where we store the script that will run inside our container.
 
 Our `ConfigMap` is the following:
@@ -324,7 +324,7 @@ wget-csd-job-kxdjz   0/1     Completed   0          6h31m
 
 - **b**
 
-The whole `YAML` file is named `wget_csdb.yaml` for this question.
+The whole `YAML` file is named `2/wget_csdb.yaml` for this question.
 
 We start by creating the `volume`.The `YAML` file for the `volume` is the following:
 
@@ -361,7 +361,7 @@ data:
 ---
 ```
 
-We use the `-nH (no-host-directories)` flag to ensure that wget saves the downloaded files directly into the current directory `(/data)` without creating a sub-folder named after the domain.Additionally we include the rm `-rf /data/*` command to clear the shared volume before each download.
+We use the `-nH (no-host-directories)` flag to ensure that wget saves the downloaded files directly into the current directory `/data` without creating a sub-folder named after the domain.Additionally we include the rm `-rf /data/*` command to clear the shared volume before each download.
 
 Moving on we have our `CronJob`:
 
@@ -445,7 +445,7 @@ Then by visiting `http://localhost:8080/` in the browser we can see the CSD page
 
 - **c**
 
-The whole `YAML` file for this question is named `wget_csdc.yaml`.
+The whole `YAML` file for this question is named `2/wget_csdc.yaml`.
 
 Replacing the previous `Pod` with a `Deployment` results in the following configuration:
 
@@ -591,7 +591,7 @@ docker push emiraldol/nginx-custom
 
 - **b**
 
-Our `YAML` file is named `wget_customb.yaml`.
+Our `YAML` file is named `3/wget_customb.yaml`.
 
 First we create a `ConfigMap` in case the user wants to change the target URL. The `ConfigMap` is:
 
@@ -678,4 +678,43 @@ This confirms that the two `Pods` were created as they share the same prefix nam
 
 We can check `http://localhost/` which will give the CSD page.
 
-- **
+- **c**
+
+The `YAML` file is named `3/wget_customc.yaml`.
+
+The configuration is similar to the previous one with the main difference being that the `Service` is now of type `ClusterIP` instead of `LoadBalancer` so that it can work with the `Ingress`.  
+Moreover we added another `ConfigMap`, `Deployment`, and `Service` for the Math page.
+
+Our `Ingress` :
+
+```
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: csd-math-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: / 
+spec:
+  ingressClassName: nginx
+  rules:
+  - http:
+      paths:
+      - path: /csd
+        pathType: Prefix
+        backend:
+          service:
+            name: csd-service
+            port:
+              number: 80
+      - path: /math
+        pathType: Prefix
+        backend:
+          service:
+            name: math-service
+            port:
+              number: 80
+```
+
+
+This follows a standard `Ingress` configuration.  
+We define two paths `/csd` and `/math` each routing goes to a different `Service`.

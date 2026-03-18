@@ -12,7 +12,6 @@ metadata:
 data:
   TARGET_URL: "https://www.math.uoc.gr"
 ---
-
 apiVersion: v1
 kind: Service
 metadata:
@@ -40,8 +39,6 @@ spec:
     targetPort: 80
   type: ClusterIP
 ---
-
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -101,8 +98,9 @@ kind: Ingress
 metadata:
   name: csd-math-ingress
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/rewrite-target: / 
 spec:
+  ingressClassName: nginx
   rules:
   - http:
       paths:
