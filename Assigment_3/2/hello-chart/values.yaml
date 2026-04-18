@@ -1,0 +1,4 @@
+message: "Hello world helm style"
+path: "/hello"
+limits: {}
+#MaxReplicas: 50

@@ -1,0 +1,7 @@
+message: "Goodbye world!"
+path: "/goodbye"
+
+limits:
+  cpu: "250m"
+
+maxReplicas: 20

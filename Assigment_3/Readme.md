@@ -159,6 +159,313 @@ Percentage of the requests served within a certain time (ms)
 
 ## 2.
 
+The folder is located at `Assignment_3/2`.
+
 - **a**
 
+To make this work we need to create a folder named `templates`.  
+Additionally we need a `Chart.yaml` file for **Helm** to function properly and a `values.yaml` file to provide dynamic values that will be injected into the templates.
 
+In this question i added in `values.yaml`:
+
+```
+message: "Hello world helm style"
+```
+
+Inside the `templates` folder i added the resource from **Question 1**, named `deployment.yaml`.
+
+In the deployment file i included the following snippet:
+
+```
+    - name: MESSAGE
+          value: {{.Values.message}}
+```
+
+so i can change from the values.
+If we try `wget` we get after installing helm:
+
+```
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hello Kubernetes!</title>
+    <link rel="stylesheet" type="text/css" href="/hello/css/main.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Ubuntu:300" >
+</head>
+<body>
+
+  <div class="main">
+    <img src="/hello/images/kubernetes.png"/>
+    <div class="content">
+      <div id="message">
+  Hello world helm style
+</div>
+<div id="info">
+  <table>
+    <tr>
+      <th>namespace:</th>
+      <td>-</td>
+    </tr>
+    <tr>
+      <th>pod:</th>
+      <td>hello-74945bdb96-hcr5m</td>
+    </tr>
+    <tr>
+      <th>node:</th>
+      <td>- (Linux 6.6.87.2-microsoft-standard-WSL2)</td>
+    </tr>
+  </table>
+</div>
+<div id="footer">
+  paulbouwer/hello-kubernetes:1.10.1 (linux/x64)
+</div>
+    </div>
+  </div>
+
+</body>
+</html>pod "check-msg" deleted
+```
+
+which indicates that it works.
+
+- **b**
+
+We extend the `values.yaml` file by adding:
+
+```
+path: "/hello"
+```
+
+In deployment.yaml we modify the following environment variables:
+
+```
+  - name: HANDLER_PATH_PREFIX
+          value: {{.Values.path}}
+        - name: RENDER_PATH_PREFIX
+          value: {{.Values.path}}
+```
+
+Additionally we make a small change in the ingress configuration:
+
+```
+ rules:
+  - http:
+      paths:
+      - path: {{.Values.path}}
+        pathType: Prefix
+        backend:
+          service:
+            name: hello
+            port:
+              number: 8080
+```
+
+- **c**
+
+First, we modify the `values.yaml` file to include:
+
+```
+limits: {}
+```
+
+This indicates that the limits field is optional.
+
+Then in deployment.yaml we use a `conditional statement (if)`:
+
+```
+  {{- if .Values.limits }}
+          limits:
+            {{- toYaml .Values.limits | nindent 12 }}
+          {{- end }}
+```
+
+This block adds the limits configuration only if a value is provided in values.yaml.
+
+The `nindent 12` function ensures proper indentation (12 spaces) so the generated YAML remains valid and well-formatted.
+
+- **d**
+
+We only need to modify the `deployment.yaml` file by using a default value:
+
+```
+maxReplicas: {{ .Values.maxReplicas | default 10 }}
+```
+
+This means that:
+
+If `maxReplicas` is defined in `values.yaml` that value will be used.
+Otherwise the default value 10 will be applied.
+
+- **Goodbye chart**
+
+The files are located at: `Assignment_3/2/goodbye-chart`
+
+To implement this, we follow the same steps as before:
+
+- Create a `values.yaml` file
+- Create a `Chart.yaml` file
+- Create a `templates` folder
+
+After completing the setup, we can run:
+
+```
+helm template test-run ./goodbye-chart
+```
+
+which gives us the `yaml` file:
+
+```
+---
+# Source: goodbye-world/templates/deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: goodbye
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+  selector:
+    app: goodbye
+---
+# Source: goodbye-world/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goodbye
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: goodbye
+  template:
+    metadata:
+      labels:
+        app: goodbye
+    spec:
+      containers:
+      - name: hello-kubernetes
+        image: carvicsforth/hello-kubernetes:1.10
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: 250m
+        env:
+        - name: HANDLER_PATH_PREFIX
+          value: "/goodbye"
+        - name: RENDER_PATH_PREFIX
+          value: "/goodbye"
+        - name: MESSAGE
+          value: "Goodbye world!"
+---
+# Source: goodbye-world/templates/deployment.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: goodbye-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: goodbye
+  minReplicas: 1
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80
+---
+# Source: goodbye-world/templates/deployment.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: goodbye-ingress
+spec:
+  rules:
+  - http:
+      paths:
+      - path: /goodbye
+        pathType: Prefix
+        backend:
+          service:
+            name: goodbye
+            port:
+              number: 8080
+```
+
+## 3.
+
+First we need to disable the default `ingress` addon:
+
+```
+minikube addons disable ingress
+```
+
+Then install the `Nginx ingress` with `Helm`:
+
+```
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+```
+
+Next we need to install the controller:
+
+```
+helm install my-nginx ingress-nginx/ingress-nginx --namespace ingress-nginx --create-namespace
+```
+
+We install it in a dedicated namespace to keep resources organized and easier to manage.
+
+Our previous `Ingress` configuration was:
+
+```
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hello-ingress
+spec:
+  rules:
+  - http:
+      paths:
+      - path: {{.Values.path}}
+        pathType: Prefix
+        backend:
+          service:
+            name: hello
+            port:
+              number: 8080
+---
+```
+
+To make it work with the NGINX Ingress Controller we only need to add:
+
+```
+ingressClassName: nginx
+```
+
+Updated configuration:
+
+```
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hello-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: {{ .Values.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: hello
+                port:
+                  number: 8080
+```
+
+The end.

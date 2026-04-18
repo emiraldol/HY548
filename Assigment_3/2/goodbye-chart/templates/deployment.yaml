@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goodbye
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: goodbye
+  template:
+    metadata:
+      labels:
+        app: goodbye
+    spec:
+      containers:
+      - name: hello-kubernetes
+        image: carvicsforth/hello-kubernetes:1.10
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          {{- if .Values.limits }}
+          limits:
+            {{- toYaml .Values.limits | nindent 12 }}
+          {{- end }}
+        env:
+        - name: HANDLER_PATH_PREFIX
+          value: {{ .Values.path | quote }}
+        - name: RENDER_PATH_PREFIX
+          value: {{ .Values.path | quote }}
+        - name: MESSAGE
+          value: {{ .Values.message | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: goodbye
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+  selector:
+    app: goodbye
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: goodbye-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: goodbye
+  minReplicas: 1
+  maxReplicas: {{ .Values.maxReplicas | default 10 }}
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: goodbye-ingress
+spec:
+  rules:
+  - http:
+      paths:
+      - path: {{ .Values.path }}
+        pathType: Prefix
+        backend:
+          service:
+            name: goodbye
+            port:
+              number: 8080
