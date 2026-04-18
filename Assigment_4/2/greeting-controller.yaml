@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: greeting-controller-sa
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: greeting-controller-role
+rules:
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["hy548.csd.uoc.gr"]
+    resources: ["greetings"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["", "apps"]
+    resources: ["services", "deployments", "events", "namespaces"]
+    verbs: ["create", "get", "list", "watch", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: greeting-controller-binding
+subjects:
+  - kind: ServiceAccount
+    name: greeting-controller-sa
+    namespace: default
+roleRef:
+  kind: ClusterRole
+  name: greeting-controller-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: greeting-controller
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: greeting-controller
+  template:
+    metadata:
+      labels:
+        app: greeting-controller
+    spec:
+      serviceAccountName: greeting-controller-sa
+      containers:
+      - name: controller
+        image: emiraldol/kopf 
+        imagePullPolicy: Always
