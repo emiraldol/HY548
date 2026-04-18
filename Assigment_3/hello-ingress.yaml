@@ -42,6 +42,10 @@ spec:
       containers:
       - name: hello-kubernetes
         image: carvicsforth/hello-kubernetes:1.10
+        resources:
+          limits:
+            memory: "200m"
+            cpu: "256Mi"
         env:
         - name: HANDLER_PATH_PREFIX
           value: /hello
