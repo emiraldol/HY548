@@ -132,6 +132,7 @@ docker push emiraldol/kopf
 After pushing the Docker image, we create the `greeting-controller.yaml`.
 
 First, we define a `ServiceAccount` which will be used by the controller:
+
 ```
 apiVersion: v1
 kind: ServiceAccount
@@ -201,16 +202,22 @@ spec:
         image: emiraldol/kopf
         imagePullPolicy: Always
 ```
+
 To verify that everything works correctly we apply the configurations:
+
 ```
 kubectl apply -f greeting-crd.yaml
 kubectl apply -f greeting-controller.yaml
 ```
+
 In one terminal we monitor the controller logs:
+
 ```
 kubectl logs -f deployment/greeting-controller
 ```
+
 Initial output:
+
 ```
 kubectl logs -f deployment/greeting-controller
 [2026-04-18 18:30:37,696] kopf._core.engines.a [INFO    ] Initial authentication has been initiated.
@@ -218,10 +225,10 @@ kubectl logs -f deployment/greeting-controller
 [2026-04-18 18:30:37,699] kopf._core.engines.a [INFO    ] Initial authentication has finished.
 ```
 
-
 Next, we apply the example `hello-world.yaml` in another terminal.
 
 After that the logs show the controller in action:
+
 ```
 C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_4\2>kubectl logs -f deployment/greeting-controller
 [2026-04-18 18:30:37,696] kopf._core.engines.a [INFO    ] Initial authentication has been initiated.
@@ -243,5 +250,134 @@ C:\Users\emila\Desktop\CSD\LastYear\Hy548\Assigment_4\2>kubectl logs -f deployme
 
 ## 3.
 
+Files located at `Assigment_4/3`.
+
+- **a**
+
+We start by modifying `controller.py`. Specifically we update the `main` section as follows:
+
+```
+if __name__ == '__main__':
+    #kubernetes cert manager uses these.
+    cert = '/etc/webhook/certs/tls.crt'
+    key = '/etc/webhook/certs/tls.key'
+    app.run(host='0.0.0.0', port=443,ssl_context=(cert, key))
+```
+
+In this configuration:
+
+cert-manager provides the TLS certificate and key
+The application runs on port 443 since the Kubernetes API server communicates over HTTPS
+
+Next we define the Dockerfile:
+
+```
+FROM python:3.11-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
 
+COPY . .
+
+EXPOSE 443
+
+CMD ["python", "controller.py"]
+```
+
+This configuration:
+
+Uses a lightweight Python image
+Installs dependencies
+Exposes port 443 for HTTPS communication
+Runs the webhook controller
+
+We then build the Docker image:
+
+```
+docker build -t emiraldol/webhook
+```
+
+Finally we push the image to Docker Hub:
+
+```
+docker push emiraldol/webhook
+```
+
+- **b**
+
+The file is located at: `Assignment_4/3/webhooks/webhook.yaml`.
+
+
+
+We start by modifying `webhook.yaml`.
+
+- We replace the default **nginx** container with the custom container created in **Assignment 4 – Question 3.a**  
+- The `Deployment` mounts the TLS certificates provided by **cert-manager** into `/etc/webhook/certs`  
+- The `Service` and `MutatingWebhookConfiguration` are updated to use container port **443** 
+
+To verify that the webhook is running we check the logs:
+```
+kubectl logs -f deployment/controller -n custom-label-injector
+```
+
+Which gives:
+```
+C:\Users\emila\Desktop\CSD\LastYear\Hy548>kubectl logs -f deployment/controller -n custom-label-injector
+ * Serving Flask app 'controller' (lazy loading)
+ * Environment: production
+   WARNING: This is a development server. Do not use it in a production deployment.
+   Use a production WSGI server instead.
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on all addresses (0.0.0.0)
+ * Running on https://127.0.0.1:443
+ * Running on https://10.244.0.155:443
+Press CTRL+C to quit
+10.244.0.1 - - [19/Apr/2026 10:45:41] "POST /mutate?timeout=10s HTTP/1.1" 200 -
+```
+This confirms that the webhook server is running and receiving requests.
+
+To verify that the TLS certificates are correctly issued:
+```
+kubectl get certificate -n custom-label-injector
+```
+
+Which gives:
+```
+C:\Users\emila\Desktop\CSD\LastYear\Hy548>kubectl get certificate -n custom-label-injector
+NAME                     READY   SECRET                   AGE
+controller-certificate   True    controller-certificate   15h
+```
+
+The `READY: True` status confirms that the certificates are valid and available.
+
+1. Create a test namespace:
+```
+kubectl create ns test
+```
+
+2. Label the namespace:
+```
+kubectl label ns test custom-label-injector=enabled
+```
+
+3. Create a pod inside the namespace:
+```
+kubectl run test-pod --image=nginx -n test
+```
+
+4. Check if the label has been injected:
+```
+kubectl get pod test-pod -n test --show-labels
+```
+
+which gives:
+```
+C:\Users\emila\Desktop\CSD\LastYear\Hy548>kubectl get pod test-pod -n test --show-labels
+NAME       READY   STATUS    RESTARTS   AGE   LABELS
+test-pod   1/1     Running   0          36s   hy548-applied=true,run=test-pod
+```
+
+The label `hy548-applied=true` confirms that the webhook is working correctly and mutating the pod as expected.
